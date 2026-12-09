@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.20.4';
+const APP_VERSION = '0.20.5';
 
 /* =========================================================
    PRÜFLISTE (Vorlage)
@@ -1418,7 +1418,9 @@ function planExport(c) {
   if (!parts.length) parts.push({ entries: [], size: 0 });
   const n = parts.length;
   parts.forEach((pt, i) => { pt.idx = i; pt.name = n > 1 ? `${root}_Part${i + 1}of${n}.zip` : root + '.zip'; });
-  return { sid: s.id, root, names, annNames, photos, parts, ready: null, done: new Set(), builtAt: nowISO() };
+  // bereits gespeicherte Teile überleben Reload/App-Wechsel, solange sich nichts geändert hat
+  const ep = s.exportProgress, done = ep && ep.at === s.modifiedAt && ep.n === parts.length ? ep.done : [];
+  return { sid: s.id, root, names, annNames, photos, parts, ready: null, done: new Set(done), builtAt: nowISO() };
 }
 async function buildZip(idx = 0) {
   const c = cur, s = c.s;
@@ -1455,6 +1457,7 @@ async function buildZip(idx = 0) {
 }
 async function markPartDone() {
   const X = exportReady; X.done.add(X.ready.idx);
+  cur.s.exportProgress = { at: cur.s.modifiedAt, n: X.parts.length, done: [...X.done] };
   if (X.done.size === X.parts.length) cur.s.exportedAt = X.builtAt > cur.s.modifiedAt ? X.builtAt : cur.s.modifiedAt;
   await put('sessions', cur.s); render();
 }

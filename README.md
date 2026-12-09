@@ -1,4 +1,4 @@
-# ARC Physical Helper – v0.20.4
+# ARC Physical Helper – v0.20.5
 
 Offline-PWA zur Durchführung und Nachbereitung des ARC Physical Survey. Alle Daten bleiben lokal auf dem Gerät (IndexedDB).
 
