@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.20.3';
+const APP_VERSION = '0.20.4';
 
 /* =========================================================
    PRÜFLISTE (Vorlage)
@@ -567,7 +567,7 @@ function viewItem(c, id) {
       }
     }
     const rest = ph.filter(p => !p.docId && !p.findingId && !p.sampleId);
-    if (rest.length) h += `<div class="card pad"><div class="lbl">Other photos</div>${photoGrid(rest, 'item:' + l.id)}</div>`;
+    h += otherPhotos(rest, l.id);
   } else if (l.samples) {
     const list = samplesOf(c.s, l.samples), sides = lopaSides(c.s.type);
     if (!list.length) h += '<div class="card pad"><div class="mut sm">No samples yet. Use „＋ Sample“ in any checklist item, or add one here.</div></div>';
@@ -579,13 +579,14 @@ function viewItem(c, id) {
       <button class="link" data-act="library" data-item="${l.id}" data-sample="${sm.id}">From library</button></div>`;
     }
     const rest = ph.filter(p => !p.sampleId && !p.findingId);
-    if (rest.length) h += `<div class="card pad"><div class="lbl">Other photos</div>${photoGrid(rest, 'item:' + l.id)}</div>`;
+    h += otherPhotos(rest, l.id);
     h += `<button class="btn block" data-act="smNew" data-origin="${l.id}" data-kind="${l.samples}">＋ New ${SAMPLE_KINDS[l.samples].label} sample</button>`;
   } else h += `<div class="card pad"><div class="lbl">Photos <span class="mut">${e.n}${e.min ? ` / min. ${e.min}` : ''}</span></div>${photoGrid(ph, 'item:' + l.id)}
   <button class="link" data-act="library" data-item="${l.id}">Add from library</button></div>`;
   const here = (c.s.samples || []).filter(x => x.origin === l.id && !l.samples).sort((a, b) => a.kind.localeCompare(b.kind) || a.num - b.num);
   if (here.length) h += `<div class="card pad"><div class="lbl">Samples taken here</div>${here.map(x => `<a class="iss-i" href="#/s/${c.s.id}/i/${SAMPLE_KINDS[x.kind].item}">${smNo(x)} · ${esc(SAMPLE_KINDS[x.kind].label)}${x.pn ? ' · P/N ' + esc(x.pn) : ''}${x.row ? ' · Row ' + esc(x.row) + ' ' + esc(x.side) : ''} · 📷 ${c.photos.filter(p => p.sampleId === x.id).length} ›</a>`).join('')}</div>`;
   h += `<div class="card pad"><div class="lbl">Findings</div>${e.fnd.length ? e.fnd.map(f => findingMini(c, f)).join('') : '<div class="mut sm">None</div>'}
+  <button class="link" data-act="libFinding" data-item="${l.id}">New finding from library</button>
   <button class="link" data-act="newFindingNoPhoto" data-item="${l.id}">Create finding without photo</button></div>`;
   h += `<div class="card pad"><div class="lbl">Note</div><textarea class="inp" rows="2" data-field="itemNote" data-id="${l.id}" placeholder="optional">${esc(st.note)}</textarea></div>`;
   h += `<div class="nav2">${prev ? `<a class="btn" href="${base}/i/${prev.id}">‹ ${esc(prev.id)}</a>` : '<span></span>'}
@@ -595,6 +596,9 @@ function viewItem(c, id) {
   <button class="btn big fndbtn" data-act="camFinding" data-item="${l.id}">⚠ Finding</button></div>`;
   return h;
 }
+// Allgemeine Fotos eines Prüfpunkts mit Dokumenten/Samples – immer mit Bibliotheks-Import (wie 📷 in der Bottom-Bar)
+const otherPhotos = (rest, id) => `<div class="card pad"><div class="lbl">Other photos <span class="mut">${rest.length || ''}</span></div>${rest.length ? photoGrid(rest, 'item:' + id) : ''}
+  <button class="link" data-act="library" data-item="${id}">Add from library</button></div>`;
 function viewFinding(c, fid) {
   const f = c.findings.find(x => x.id === fid);
   if (!f) return notFound(c);
@@ -1510,6 +1514,7 @@ document.addEventListener('click', async e => {
       // Kamera muss synchron im Klick ausgelöst werden (User-Geste)
       case 'cam': capture = { item: d.item, sample: d.sample || null, doc: d.doc || null, fid: d.fid || null, newFinding: false }; $('#camIn').click(); break;
       case 'camFinding': capture = { item: d.item, fid: null, newFinding: true }; $('#camIn').click(); break;
+      case 'libFinding': capture = { item: d.item, fid: null, newFinding: true }; $('#libIn').click(); break;
       case 'supAdd': capture = { support: d.kind }; $('#supIn').click(); break;
       case 'supOpen': openSupport(d.id); break;
       case 'supDel': if (confirm('Delete this support document?')) deleteSupport(d.id); break;
