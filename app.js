@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.20.2';
+const APP_VERSION = '0.20.3';
 
 /* =========================================================
    PRÜFLISTE (Vorlage)
@@ -1320,10 +1320,12 @@ async function buildReportPDF(c, opt = {}) {
     const l = leafById(s, f.itemId), sel = reportPhotos(c, f.id), shown = sel.slice(0, RPT.maxImg);
     const imgs = []; for (const p of shown) imgs.push(await pdfImage(p));
     doc.setFontSize(9);
-    const loc = pdfTxt(`${fNo(f)} · ${l ? l.id + ' ' + l.title : f.itemId}`);
+    doc.setFont('helvetica', 'bold');
+    const loc = doc.splitTextToSize(pdfTxt(`${fNo(f)} · ${l ? l.id + ' ' + l.title : f.itemId}`), cw - 4);
+    doc.setFont('helvetica', 'normal');
     const body = doc.splitTextToSize(pdfTxt(f.text || '(no description)'), cw - 4);
     const rect = f.rectified ? doc.splitTextToSize(pdfTxt('Rectified' + (f.rect ? ': ' + f.rect : '')), cw - 4) : [];
-    const lh = 4.2, textH = 4 + lh * (1 + body.length + (rect.length ? rect.length + 0.5 : 0)) + 2;
+    const lh = 4.2, textH = 4 + lh * (loc.length + body.length + (rect.length ? rect.length + 0.5 : 0)) + 2;
     const more = sel.length > shown.length ? 5 : 0, ih = imgs.length ? Math.min(RPT.imgH, (bottom - top - 2 - more) / imgs.length - 2) : RPT.imgH; // max. eine Seite pro Finding
     const imgH = imgs.length ? imgs.length * (ih + 2) + 2 + more : 12;
     const rowH = Math.max(textH, imgH, 16);
@@ -1340,7 +1342,7 @@ async function buildReportPDF(c, opt = {}) {
     }
     if (sel.length > shown.length) { doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.text(`+${sel.length - shown.length} more photo(s)`, m + 2, iy + 2); doc.setFontSize(9); }
     let ty = y + 5;
-    doc.setFont('helvetica', 'bold'); doc.text(loc, x1 + 2, ty, { maxWidth: cw - 4 }); ty += lh + 0.6;
+    doc.setFont('helvetica', 'bold'); doc.text(loc, x1 + 2, ty); ty += lh * loc.length + 0.6;
     doc.setFont('helvetica', 'normal'); doc.text(body, x1 + 2, ty); ty += lh * body.length;
     if (rect.length) { ty += lh * 0.5; doc.setFont('helvetica', 'italic'); doc.setTextColor(0, 110, 50); doc.text(rect, x1 + 2, ty); doc.setTextColor(0); }
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(doc.splitTextToSize(pdfTxt(f.wo || '–'), RPT.woW - 4), x2 + 2, y + 5.2);
