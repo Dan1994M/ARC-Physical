@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.20.5';
+const APP_VERSION = '0.20.6';
 
 /* =========================================================
    PRÜFLISTE (Vorlage)
@@ -826,6 +826,8 @@ function viewClose(c) {
       : `<button class="btn ${done ? '' : 'pri'} block" data-act="buildZip" data-idx="${pt.idx}">${done ? 'Create again' : 'Create'} part ${pt.idx + 1}</button>`}</div>`;
   }
   h += `</div><div class="card pad"><div class="lbl">Clean up device</div>
+  ${s.closedAt && c.photos.length ? `<div class="mut sm">Delete only the photos (approx. ${fmtMB(size)}) to free up space. Checklist, findings, WO numbers and notes are kept; a later export contains no photos.</div>
+  <button class="btn block" data-act="delPhotos">Delete photos only</button>` : ''}
   <div class="mut sm">Permanently deletes this Physical incl. all photos from the app.</div>
   <button class="btn danger block" data-act="delSession">Delete Physical from device</button></div></main>`;
   return h;
@@ -1396,7 +1398,7 @@ function planExport(c) {
   for (const p of photos) {
     const ext = extOf(p.type), f = p.findingId && c.findings.find(x => x.id === p.findingId);
     let path;
-    if (f) { const fn = findingFolder(f); cnt[fn] = (cnt[fn] || 0) + 1; path = `${FINDINGS_DIR}/${fn}/${fn}_${pad(cnt[fn])}.${ext}`; }
+    if (f) { const fn = findingFolder(f); cnt[fn] = (cnt[fn] || 0) + 1; path = `${FINDINGS_DIR}/${fn}/${safeName(fNo(f) + '_' + f.itemId)}_${pad(cnt[fn])}.${ext}`; } // WO nur im Ordnernamen
     else {
       const l = L.find(x => x.id === p.itemId) || { id: p.itemId, folder: 'Unassigned', parents: [] };
       const d = p.docId && l.docs?.find(x => x.id === p.docId), sm = p.sampleId && (s.samples || []).find(x => x.id === p.sampleId);
@@ -1506,6 +1508,17 @@ async function deleteSession() {
     for (const p of c.photos) { t.objectStore('photos').delete(p.id); t.objectStore('blobs').delete(p.id); t.objectStore('blobs').delete(p.id + '#ann'); }
   });
   revokeThumbs(); cur = null; exportReady = null; reportReady = null; rptSel = null; rptOnlyNew = true; location.hash = '#/';
+}
+
+// Nur Fotos löschen (Speicher freigeben); modifiedAt bleibt, damit der Export-Status erhalten bleibt
+async function deletePhotos() {
+  const c = cur;
+  await tx(['photos', 'blobs'], 'readwrite', t => {
+    for (const p of c.photos) { t.objectStore('photos').delete(p.id); t.objectStore('blobs').delete(p.id); t.objectStore('blobs').delete(p.id + '#ann'); }
+  });
+  revokeThumbs(); c.photos = []; c.s.photosDeletedAt = nowISO(); c.s.summary = summary(c);
+  if (exportReady?.ready) URL.revokeObjectURL(exportReady.ready.url); exportReady = null; reportReady = null;
+  await put('sessions', c.s); render(); toast('Photos deleted');
 }
 
 /* ---------------- Events ---------------- */
@@ -1636,6 +1649,12 @@ document.addEventListener('click', async e => {
         if (!confirm(`Permanently delete Physical ${c.s.reg} with ${c.photos.length} photos?`)) break;
         if (!exp && !confirm('WARNING: The current state has NOT been exported. Delete anyway?')) break;
         await deleteSession(); break;
+      }
+      case 'delPhotos': {
+        const exp = c.s.exportedAt && c.s.modifiedAt <= c.s.exportedAt;
+        if (!confirm(`Permanently delete all ${c.photos.length} photos of ${c.s.reg}? Findings and checklist are kept.`)) break;
+        if (!exp && !confirm('WARNING: The current state has NOT been exported. Delete photos anyway?')) break;
+        await deletePhotos(); break;
       }
       case 'vClose': closeViewer(); break;
       case 'vOrig': await openViewer(viewer.pid, viewer.ctx, !viewer.orig); break;
